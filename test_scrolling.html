@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scrolling Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; padding: 20px; }
+        .test-section { height: 500px; border: 2px solid #007bff; margin: 20px 0; padding: 20px; }
+        h2 { color: #007bff; }
+        button { padding: 10px 20px; margin: 5px; background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <h1>Scrolling Test Page</h1>
+    <p>This page tests the scrolling functionality implemented in the main application.</p>
+    
+    <button onclick="scrollToSection('section1')">Scroll to Section 1</button>
+    <button onclick="scrollToSection('section2')">Scroll to Section 2</button>
+    <button onclick="scrollToSection('section3')">Scroll to Section 3</button>
+    <button onclick="scrollToSection('maskDetection')">Mask Detection</button>
+    
+    <div id="section1" class="test-section">
+        <h2>Section 1 - Precautions</h2>
+        <p>This section simulates the precautions content.</p>
+        <ul>
+            <li>Wear a mask in crowded places</li>
+            <li>Maintain social distancing</li>
+            <li>Wash hands regularly</li>
+        </ul>
+    </div>
+    
+    <div id="section2" class="test-section">
+        <h2>Section 2 - Prevention</h2>
+        <p>This section simulates the prevention content.</p>
+        <ul>
+            <li>Stay vaccinated</li>
+            <li>Avoid close contact with sick people</li>
+            <li>Keep surroundings clean and ventilated</li>
+        </ul>
+    </div>
+    
+    <div id="section3" class="test-section">
+        <h2>Section 3 - Detection</h2>
+        <p>This section simulates the detection content.</p>
+        <ul>
+            <li>Check for fever symptoms</li>
+            <li>Monitor cough frequency</li>
+            <li>Watch for breathing difficulties</li>
+        </ul>
+    </div>
+
+    <div id="maskDetection" class="test-section">
+        <h2>Mask Detection</h2>
+        <p>This section simulates mask detection content.</p>
+        <ul>
+            <li>Ensure masks are worn properly.</li>
+            <li>Check for mask compliance in crowded areas.</li>
+            <li>Encourage mask usage to prevent disease spread.</li>
+        </ul>
+    </div>
+
+    <script>
+        function scrollToSection(sectionId) {
+            const element = document.getElementById(sectionId);
+            if (element) {
+                const elementPosition = element.getBoundingClientRect().top;
+                const offsetPosition = elementPosition + window.pageYOffset - 80; // Offset for header
+                
+                window.scrollTo({
+                    top: offsetPosition,
+                    behavior: 'smooth'
+                });
+            }
+        }
+    </script>
+</body>
+</html>

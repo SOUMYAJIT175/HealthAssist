@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>HealthAssist – Demo</title>
+ <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha512-DxV+EoADOkOygM4IR9yXP8Sb2qwgidEmeqAEmDKIOfPRQZOWbXCzLC6vjbZyy0vPisbH2SyW27+ddLVCN+OMzQ==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+<link rel="stylesheet" href="styles.css"/>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+
+<!-- Remove the duplicate script inclusion that was causing conflicts -->
+<style>
+  :root{
+    --bg:#f6f7fb;--card:#fff;--ink:#111;--muted:#6b7280;--pri:#4f46e5;--pri-ink:#fff;--bd:#e5e7eb;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;font:14px/1.45 system-ui, -apple-system, Segoe UI, Roboto, Arial;background:var(--bg);color:var(--ink)}
+  .app{min-height:100%;display:flex;flex-direction:column}
+  .topbar{position:sticky;top:0;background:#ffffffcc;backdrop-filter:blur(8px);border-bottom:1px solid var(--bd);z-index:40}
+  .topbar .wrap{max-width:1100px;margin:auto;display:flex;gap:8px;align-items:center;padding:10px}
+  .brand{display:flex;gap:8px;align-items:center;margin-right:auto}
+  .brand .icon{font-size:22px}
+  .nav{display:flex;gap:6px;flex-wrap:wrap}
+  .btn{border:1px solid var(--bd);background:#fff;padding:8px 10px;border-radius:12px;cursor:pointer}
+  .btn.primary{background:var(--pri);color:var(--pri-ink);border-color:transparent}
+  .pill{padding:5px 10px;border:1px solid var(--bd);border-radius:999px;background:#fff;color:#111;font-size:12px}
+  main{max-width:1100px;margin:0 auto;padding:16px 12px;flex:1;width:100%}
+  .grid{display:grid;gap:14px}
+  .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  @media (max-width:900px){.g2,.g3{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:16px}
+  .title{font-weight:700;font-size:18px;margin:0 0 10px}
+  .muted{color:var(--muted)}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  label.block{display:block;margin-bottom:10px}
+  input[type="text"],input[type="tel"],textarea,select{
+    width:100%;padding:10px 12px;border:1px solid var(--bd);border-radius:12px;background:#fff;outline:none
+  }
+  textarea{min-height:110px;resize:vertical}
+  .list{list-style:disc;padding-left:18px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{padding:6px 10px;border:1px solid var(--bd);border-radius:12px;background:#fff;font-size:13px}
+  .divider{height:1px;background:var(--bd);margin:14px 0}
+  .right{margin-left:auto}
+  .danger{color:#dc2626}
+  .warn{color:#b45309}
+  .ok{color:#059669}
+  .footer{padding:28px 12px;text-align:center;color:var(--muted);font-size:12px}
+  /* Modal */
+  .modal{position:fixed;inset:0;background:#0006;display:none;align-items:center;justify-content:center;z-index:60}
+  .modal.open{display:flex}
+  .sheet{width:min(92vw,520px);background:#fff;border:1px solid var(--bd);border-radius:16px;padding:16px}
+  .sheet .head{display:fpointslex;justify-content:space-between;align-items:center;margin-bottom:8px}
+  /* Chat */
+  .chat{height:360px;overflow:auto;border:1px solid var(--bd);border-radius:12px;padding:10px;background:#fff}
+  .bubble{max-width:80%;padding:8px 10px;border-radius:12px;margin:6px 0}
+  .me{background:var(--pri);color:#fff;margin-left:auto}
+  .bot{background:#eef2ff;border:1px solid #e0e7ff}
+  .shortcut{border:1px solid var(--bd);border-radius:12px;padding:8px;text-align:left;background:#fff;cursor:pointer}
+  .hide{display:none}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+  <!-- Topbar -->
+  <div class="topbar">
+    <div class="wrap">
+      <div class="brand">
+        <span class="icon">🩺</span>
+        <div>
+          <div style="font-weight:700;line-height:1">HealthAssist</div>
+          <div class="muted" style="font-size:12px;line-height:1">Your mini health companion</div>
+        </div>
+      </div>
+
+      <div class="nav" id="nav">
+        <button class="btn" data-go="home">Home</button>
+        <button class="btn" data-go="detect">Detection</button>
+        <button class="btn" data-go="mask-detection">Mask Detection</button>
+        <button class="btn" data-go="precautions">Precautions</button>
+        <button class="btn" data-go="prevention">Prevention</button>
+        <button class="btn" data-go="history">History</button>
+        <button class="btn" data-go="feedback">Feedback</button>
+        <button class="btn" data-go="rewards">Rewards</button>
+        <button class="btn" data-go="chat">Chatbot</button>
+        <button class="btn" id="openHosp">🏥 Hospital</button>
+      </div>
+
+      <div class="row">
+        <span class="pill" id="pointsPill">Points: 0</span>
+        <span class="pill" id="userPill">Guest</span>
+        <button class="btn" id="logoutBtn" style="display:none">Logout</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main -->
+  <main>
+    <!-- LOGIN / HOME -->
+    <section id="home" class="grid g2">
+      <div class="card">
+        <h2 class="title">Login / Sign up</h2>
+        <form id="loginForm">
+          <label class="block">
+            <span class="muted">Full Name</span>
+            <input type="text" id="name" placeholder="e.g., Alex Sharma" required />
+          </label>
+          <label class="block">
+            <span class="muted">Phone Number</span>
+            <input type="tel" id="phone" placeholder="e.g., 9876543210" required />
+          </label>
+          <label class="block row" style="gap:10px">
+            <input type="checkbox" id="noHistory" checked />
+            <span>No previous illness history</span>
+          </label>
+          <div class="row" style="gap:8px">
+            <button type="button" class="btn" id="sendOtpBtn">Send OTP</button>
+            <label class="block" style="flex:1;min-width:180px">
+              <span class="muted">Enter OTP</span>
+              <input type="text" id="otp" placeholder="6-digit" />
+            </label>
+          </div>
+          <button class="btn primary" type="submit" style="width:100%">Verify & Continue</button>
+        </form>
+
+        <div class="divider"></div>
+        <h3 class="title" style="font-size:16px">Previous login credentials</h3>
+        <div id="prevUsers" class="grid"></div>
+      </div>
+
+      <div class="card">
+        <h2 class="title">Airborne Disease Syndrome – Quick Facts</h2>
+        <ul class="list">
+          <li>Spread via droplets/aerosols from coughing, sneezing, talking, or breathing.</li>
+          <li>Common symptoms: fever, cough, sore throat, congestion, fatigue, headache.</li>
+          <li>Higher risk: older adults, immunocompromised, chronic conditions.</li>
+          <li>Reduce risk with masks, ventilation, hand hygiene, and vaccination.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Old Tinkercad embed section removed -->
+    <div class="medical" style="margin-top:20px">
+        <iframe 
+            width="95%"
+            height="453" 
+            src="https://www.tinkercad.com/embed/fnB0SYzeDVk?editbtn=1"
+            frameborder="1px" 
+            marginwidth="0"
+            marginheight="0" 
+            scrolling="no">
+        </iframe>
+    </div>
+
+    <!-- DETECTION -->
+    <section id="detect" class="grid g3 hide">
+      <div class="card" style="grid-column: span 2">
+        <h2 class="title">Instant Risk Estimation</h2>
+        <p class="muted">Check symptoms that apply. This is <b>not</b> a diagnosis.</p>
+        <div class="grid g2" id="symptomList"></div>
+        <div class="divider"></div>
+        <div class="row chips">
+          <span class="chip">Score: <b id="score">0</b></span>
+          <span class="chip">Risk: <b id="riskLevel">Low</b></span>
+        </div>
+        <p id="advice" class="ok" style="margin-top:8px">Your reported symptoms suggest a low risk. Monitor at home and rest.</p>
+        <div class="row" style="margin-top:8px">
+          <button class="btn" id="clearDetect">Clear</button>
+          <button class="btn primary" id="saveDetect">Save Result</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="title">When to seek care?</h2>
+        <ul class="list">
+          <li>Severe or persistent chest pain.</li>
+          <li>Difficulty breathing or bluish lips/face.</li>
+          <li>Confusion or inability to wake/stay awake.</li>
+          <li>Very high fever not improving with medications.</li>
+        </ul>
+        <button class="btn primary" id="findHosp">Find Hospital</button>
+      </div>
+    </section>
+
+    <!-- MASK DETECTION -->
+    <section id="mask-detection" class="grid hide">
+      <div class="card" style="grid-column: span 2">
+        <h2 class="title">Mask Detection</h2>
+        <p class="muted">Use your webcam to detect if you're wearing a mask properly.</p>
+        
+        <div class="row" style="justify-content: center; margin: 20px 0;">
+          <button class="btn primary" type="button" onclick="initMaskDetection()">Start Mask Detection</button>
+        </div>
+        
+        <div id="mask-detection-status" class="muted" style="text-align: center; margin: 10px 0; min-height: 20px;">
+          Click "Start Mask Detection" to begin
+        </div>
+        
+        <div id="webcam-container" style="display: none; text-align: center; margin: 20px 0;">
+          <div style="width: 200px; height: 200px; margin: 0 auto; border: 2px solid var(--bd); border-radius: 12px; overflow: hidden;">
+            <canvas id="webcam-canvas" width="200" height="200"></canvas>
+          </div>
+        </div>
+        
+        <div id="label-container" style="text-align: center; margin: 20px 0;"></div>
+        
+        <div class="divider"></div>
+        
+        <h3 class="title">Mask Wearing Guidelines</h3>
+        <ul class="list">
+          <li>Ensure the mask covers both your nose and mouth completely</li>
+          <li>Make sure the mask fits snugly against the sides of your face</li>
+          <li>Avoid touching the mask while wearing it</li>
+          <li>Replace masks when they become damp or dirty</li>
+          <li>Wash reusable masks regularly</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- PRECAUTIONS -->
+    <section id="precautions" class="grid hide">
+      <div class="card">
+        <h2 class="title">Precautions</h2>
+        <ul class="list">
+          <li>Wear a well-fitting mask in crowded/poorly ventilated places.</li>
+          <li>Improve ventilation: open windows, use exhaust fans, consider HEPA filters.</li>
+          <li>Wash hands with soap 20 seconds or use sanitizer (≥60% alcohol).</li>
+          <li>Cover coughs/sneezes; dispose tissues properly.</li>
+          <li>Stay home if unwell; test as advised by local guidelines.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- PREVENTION -->
+    <section id="prevention" class="grid hide">
+      <div class="card">
+        <h2 class="title">Prevention</h2>
+        <ul class="list">
+          <li>Keep vaccinations up to date per clinician advice.</li>
+          <li>Healthy habits: sleep 7–9h, balanced diet, regular exercise.</li>
+          <li>Avoid close contact with sick individuals; isolate if you develop symptoms.</li>
+          <li>Clean high-touch surfaces regularly.</li>
+          <li>Plan for sick days: stock masks, thermometers, ORS, etc.</li>
+        </ul>
+      </div>
+    </section>
+
+      <section class="my-8 md:my-16 text-center px-2 md:px-4" id="smart-bin">
+          <h2 class="text-2xl md:text-3xl font-bold text-green-700 mb-6 animate-fade-in">
+            🌿 Live Circuit
+          </h2>
+          <div class="relative mx-auto max-w-full md:max-w-4xl rounded-2xl shadow-2xl overflow-hidden border-4 border-emerald-600 animate-fade-in">
+            <iframe 
+              width="725"
+              height="453" 
+              src="https://www.tinkercad.com/embed/fnB0SYzeDVk?editbtn=1"
+              frameborder="0" 
+              marginwidth="0"
+              marginheight="0" 
+              scrolling="no">
+            </iframe>
+          </div>
+          <p class="mt-4 text-gray-400 text-sm italic">
+            Interact with the real-time simulation of our Smart Waste Management system.
+          </p>
+        </section>
+
+    <!-- HISTORY -->
+    <section id="history" class="grid g2 hide">
+      <div class="card">
+        <h2 class="title">Your Medical History</h2>
+        <p class="muted">Flag set during login:
+          <span id="histFlag" class="">No previous illness history</span>
+        </p>
+        <ul id="historyList" class="grid"></ul>
+      </div>
+      <div class="card">
+        <h2 class="title">Add History Note</h2>
+        <form id="histForm">
+          <label class="block">
+            <span class="muted">Note</span>
+            <textarea id="histNote" placeholder="e.g., Seasonal allergies in 2022..."></textarea>
+          </label>
+          <button class="btn primary" type="submit" style="width:100%">Save Note</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- FEEDBACK -->
+    <section id="feedback" class="grid g2 hide">
+      <div class="card">
+        <h2 class="title">Feedback</h2>
+        <form id="fbForm">
+          <label class="block">
+            <span class="muted">Rating</span>
+            <input type="range" min="1" max="5" value="5" id="fbRating"/>
+            <div id="fbStars">⭐⭐⭐⭐⭐</div>
+          </label>
+          <label class="block">
+            <span class="muted">Comments</span>
+            <textarea id="fbMsg" placeholder="What can we improve?"></textarea>
+          </label>
+          <button class="btn primary" type="submit" style="width:100%">Submit</button>
+        </form>
+      </div>
+      <div class="card">
+        <h2 class="title">Recent Feedback</h2>
+        <div id="fbList" class="grid"></div>
+      </div>
+    </section>
+
+    <!-- REWARDS -->
+    <section id="rewards" class="grid g2 hide">
+      <div class="card">
+        <h2 class="title">Your Rewards</h2>
+        <div style="font-size:44px;font-weight:800" id="pointsBig">0 <span style="font-size:16px;font-weight:600">points</span></div>
+        <p class="muted">Earn points by logging in, completing detection, and leaving feedback.</p>
+        <div class="divider"></div>
+        <div id="badges" class="chips"><span class="chip">No badges yet</span></div>
+      </div>
+      <div class="card">
+        <h2 class="title">How to earn more?</h2>
+        <ul class="list">
+          <li>Complete a detection check once per day (+10).</li>
+          <li>Add a history note when relevant (+5).</li>
+          <li>Share feedback after updates (+10).</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- CHATBOT -->
+    <section id="chat" class="grid g2 hide">
+      <div class="card" style="grid-column: span 2">
+        <h2 class="title">Chatbot</h2>
+        <div class="chat" id="chatWin" aria-live="polite"></div>
+        <div class="row" style="margin-top:8px">
+          <input id="chatInput" type="text" placeholder="Ask about precautions, detection, hospitals..." style="flex:1" />
+          <button class="btn primary" id="chatSend">Send</button>
+        </div>
+        <div class="grid" style="margin-top:10px">
+          <button class="shortcut" data-q="What precautions should I take?">➤ What precautions should I take?</button>
+          <button class="shortcut" data-q="How do I prevent airborne diseases?">➤ How do I prevent airborne diseases?</button>
+          <button class="shortcut" data-q="How to check my risk?">➤ How to check my risk?</button>
+          <button class="shortcut" data-q="Where is the nearest hospital?">➤ Where is the nearest hospital?</button>
+          <button class="shortcut" data-q="How do rewards work?">➤ How do rewards work?</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="footer">Not medical advice. For emergencies, contact local services immediately.</div>
+</div>
+
+<!-- HOSPITAL MODAL -->
+<div id="hospitalModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="hospTitle">
+  <div class="sheet">
+    <div class="head">
+      <h3 id="hospTitle" style="margin:0">Find Hospitals Near You</h3>
+      <button class="btn" id="closeHosp">✕</button>
+    </div>
+    <label class="block">
+      <span class="muted">City / Area</span>
+      <input type="text" id="city" placeholder="e.g., Kolkata"/>
+    </label>
+    <a id="mapLink" class="btn primary" style="display:block;text-align:center;margin-top:8px" target="_blank" rel="noreferrer">Open in Google Maps</a>
+    <p class="muted" style="font-size:12px;margin-top:6px">Opens Google Maps in a new tab.</p>
+  </div>
+</div>
+
+<script>
+/* ========= Utilities / State ========= */
+const $ = sel => document.querySelector(sel);
+const $$ = sel => Array.from(document.querySelectorAll(sel));
+const save = (k,v)=>localStorage.setItem(k,JSON.stringify(v));
+const read = (k,f)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??f;}catch{return f;}};
+
+const state = {
+  users: read('ha_users', []),
+  currentUser: read('ha_currentUser', null),
+  feedbacks: read('ha_feedbacks', []),
+  rewards: read('ha_rewards', { points: 0, badges: [] }),
+  serverOtp: "",
+  symptoms: {},
+};
+
+function syncPills(){
+  $('#pointsPill').textContent = `Points: ${state.rewards.points}`;
+  $('#pointsBig').firstChild.nodeValue = `${state.rewards.points} `;
+  $('#userPill').textContent = state.currentUser ? (state.currentUser.name || 'User') : 'Guest';
+  $('#logoutBtn').style.display = state.currentUser ? '' : 'none';
+  const badgesWrap = $('#badges'); badgesWrap.innerHTML='';
+  const list = state.rewards.badges.length ? state.rewards.badges : ['No badges yet'];
+  list.forEach(b=>{const span=document.createElement('span'); span.className='chip'; span.textContent=b; badgesWrap.appendChild(span);});
+  if (state.currentUser){
+    $('#histFlag').textContent = state.currentUser.noHistory ? 'No previous illness history' : 'Some history noted';
+  }
+  save('ha_rewards', state.rewards);
+  save('ha_currentUser', state.currentUser);
+  save('ha_users', state.users);
+  save('ha_feedbacks', state.feedbacks);
+}
+function addPoints(n, badge){
+  state.rewards.points += n;
+  if (badge && !state.rewards.badges.includes(badge)) state.rewards.badges.push(badge);
+  syncPills();
+}
+
+function route(id){
+  $$('main > section').forEach(s=>s.classList.add('hide'));
+  const el = document.getElementById(id);
+  if (el) {
+    el.classList.remove('hide');
+    // Scroll to the section with smooth animation and offset for fixed header
+    setTimeout(() => {
+      const headerHeight = $('.topbar').offsetHeight;
+      const elementPosition = el.getBoundingClientRect().top;
+      const offsetPosition = elementPosition + window.pageYOffset - headerHeight - 20;
+      
+      window.scrollTo({
+        top: offsetPosition,
+        behavior: 'smooth'
+      });
+    }, 50); // Small delay to ensure the element is visible before scrolling
+  } else {
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+}
+
+/* ========= Nav / Routing ========= */
+$('#nav').addEventListener('click', e=>{
+  const b = e.target.closest('[data-go]'); if (!b) return;
+  route(b.dataset.go);
+});
+$('#openHosp').onclick = ()=>openHospital();
+$('#findHosp').onclick = ()=>openHospital();
+
+/* ========= Login ========= */
+function renderPrevUsers(){
+  const wrap = $('#prevUsers'); wrap.innerHTML='';
+  if (state.users.length === 0){ wrap.innerHTML = '<div class="muted">No previous users yet.</div>'; return; }
+  state.users.forEach(u=>{
+    const d = document.createElement('div');
+    d.className='row card'; d.style.padding='10px'; d.style.alignItems='center';
+    d.innerHTML = `
+      <div style="flex:1">
+        <div style="font-weight:600">${u.name}</div>
+        <div class="muted" style="font-size:12px">${u.phone}</div>
+      </div>
+      <button class="btn" data-phone="${u.phone}">Use</button>`;
+    d.querySelector('button').onclick = ()=>{
+      $('#name').value = u.name; $('#phone').value = u.phone; $('#noHistory').checked = !!u.noHistory;
+      route('home');
+    };
+    wrap.appendChild(d);
+  });
+}
+renderPrevUsers();
+
+$('#sendOtpBtn').onclick = ()=>{
+  state.serverOtp = Math.floor(100000 + Math.random()*900000).toString();
+  alert('Mock OTP (demo only): ' + state.serverOtp);
+};
+
+$('#loginForm').addEventListener('submit', e=>{
+  e.preventDefault();
+  if (!state.serverOtp){ alert('Please request OTP first.'); return; }
+  const otp = $('#otp').value.trim();
+  if (otp !== state.serverOtp){ alert('Invalid OTP. Try again.'); return; }
+  const name = $('#name').value.trim();
+  const phone = $('#phone').value.replace(/[^0-9]/g,'');
+  const noHistory = $('#noHistory').checked;
+
+  let existing = state.users.find(u=>u.phone===phone);
+  if (existing){
+    existing.name = name || existing.name; existing.noHistory = noHistory;
+  } else {
+    existing = { id: crypto.randomUUID(), name, phone, noHistory, createdAt: Date.now(), historyNotes: [] };
+    state.users.push(existing);
+  }
+  state.currentUser = existing;
+  addPoints(25, 'First Login');
+  renderPrevUsers();
+  syncPills();
+  alert('✅ Login successful!');
+  route('home');
+});
+
+/* Logout */
+$('#logoutBtn').onclick = ()=>{ state.currentUser=null; syncPills(); route('home'); };
+
+/* ========= Detection ========= */
+const SYMPTOMS = [
+  ['fever','Fever'], ['cough','Cough'], ['sore','Sore throat'], ['breath','Shortness of breath'],
+  ['headache','Headache'], ['fatigue','Fatigue'], ['loss','Loss of taste/smell'], ['congestion','Nasal congestion']
+];
+const symWrap = $('#symptomList');
+SYMPTOMS.forEach(([id,label])=>{
+  const l = document.createElement('label'); l.className='row'; l.style.padding='8px'; l.style.border='1px solid var(--bd)'; l.style.borderRadius='12px'; l.style.background='#fff';
+  l.innerHTML = `<input type="checkbox" data-sym="${id}"> <span>${label}</span>`;
+  symWrap.appendChild(l);
+});
+symWrap.addEventListener('change', e=>{
+  const cb = e.target.closest('input[type="checkbox"]'); if(!cb) return;
+  state.symptoms[cb.dataset.sym] = cb.checked;
+  computeRisk();
+});
+function computeRisk(){
+  const score = Object.values(state.symptoms).reduce((a,v)=>a+(v?1:0),0);
+  let level='Low', advice='Your reported symptoms suggest a low risk. Monitor at home and rest.';
+  if (score>=3 && (state.symptoms.fever || state.symptoms.breath)){ level='Medium'; advice='Consider a teleconsultation. Hydrate, rest, and wear a mask around others.'; }
+  if (score>=5 || state.symptoms.breath){ level='High'; advice='Seek medical evaluation promptly. If breathing worsens, go to the nearest hospital.'; }
+  $('#score').textContent = score;
+  $('#riskLevel').textContent = level;
+  const adv = $('#advice'); adv.textContent = advice;
+  adv.className = level==='High' ? 'danger' : level==='Medium' ? 'warn' : 'ok';
+}
+$('#clearDetect').onclick = ()=>{ state.symptoms = {}; $$('#symptomList input[type="checkbox"]').forEach(c=>c.checked=false); computeRisk(); };
+$('#saveDetect').onclick = ()=>{ addPoints(10,'Completed Detection'); alert('Detection saved. Points awarded!'); };
+
+/* ========= History ========= */
+function renderHistory(){
+  const wrap = $('#historyList'); wrap.innerHTML='';
+  const u = state.currentUser; if(!u){ wrap.innerHTML='<div class="muted">Login to view history.</div>'; return; }
+  if(!u.historyNotes || !u.historyNotes.length){ wrap.innerHTML='<div class="muted">No notes yet.</div>'; return; }
+  u.historyNotes.forEach(h=>{
+    const li = document.createElement('div'); li.className='card'; li.style.padding='10px';
+    li.innerHTML = `<div>${h.note}</div><div class="muted" style="font-size:12px;margin-top:4px">${new Date(h.ts).toLocaleString()}</div>`;
+    wrap.appendChild(li);
+  });
+}
+$('#histForm').addEventListener('submit', e=>{
+  e.preventDefault();
+  const u = state.currentUser; if(!u){ alert('Login first.'); return;}
+  const note = $('#histNote').value.trim(); if(!note) return;
+  u.historyNotes = u.historyNotes || []; u.historyNotes.push({ note, ts: Date.now() });
+  state.users = state.users.map(x=>x.phone===u.phone?u:x);
+  $('#histNote').value=''; addPoints(5,'Added History Note'); renderHistory(); syncPills();
+});
+
+/* ========= Feedback ========= */
+function stars(n){ return '⭐⭐⭐⭐⭐'.slice(0,n) + '☆☆☆☆☆'.slice(0,5-n); }
+$('#fbRating').oninput = e => $('#fbStars').textContent = '⭐'.repeat(+e.target.value) + '☆'.repeat(5-+e.target.value);
+$('#fbForm').addEventListener('submit', e=>{
+  e.preventDefault();
+  const rating = +$('#fbRating').value;
+  const msg = $('#fbMsg').value.trim();
+  const fb = { id: crypto.randomUUID(), rating, msg, user: state.currentUser?.phone, ts: Date.now() };
+  state.feedbacks = [fb, ...state.feedbacks];
+  addPoints(10,'Left Feedback');
+  $('#fbMsg').value=''; $('#fbRating').value=5; $('#fbStars').textContent='⭐⭐⭐⭐⭐';
+  renderFeedback(); syncPills(); alert('Thanks for your feedback!');
+});
+function renderFeedback(){
+  const wrap = $('#fbList'); wrap.innerHTML='';
+  if (!state.feedbacks.length){ wrap.innerHTML='<div class="muted">No feedback yet.</div>'; return; }
+  state.feedbacks.forEach(f=>{
+    const d = document.createElement('div'); d.className='card';
+    d.innerHTML = `<div class="row" style="justify-content:space-between">
+      <span>${'⭐'.repeat(f.rating)}${'☆'.repeat(5-f.rating)}</span>
+      <span class="muted" style="font-size:12px">${new Date(f.ts).toLocaleString()}</span></div>
+      <div style="margin-top:6px">${f.msg || '(No comment)'}</div>`;
+    wrap.appendChild(d);
+  });
+}
+
+/* ========= Rewards ========= */
+/* handled in syncPills */
+
+/* ========= Hospital Modal ========= */
+function openHospital(){
+  $('#hospitalModal').classList.add('open');
+  const city = $('#city').value.trim();
+  updateMap(city);
+}
+function updateMap(city){
+  const q = 'hospital near ' + (city || 'me');
+  $('#mapLink').href = 'https://www.google.com/maps/search/' + encodeURIComponent(q);
+}
+$('#city').addEventListener('input', e=>updateMap(e.target.value));
+$('#closeHosp').onclick = ()=>$('#hospitalModal').classList.remove('open');
+
+/* ========= Chatbot ========= */
+const chatWin = $('#chatWin');
+const CHAT_INTRO = {from:'bot',text:"Hi! I'm your health assistant. Ask about symptoms, precautions, hospitals, or rewards."};
+const chatMsgs = [CHAT_INTRO];
+function renderChat(){
+  chatWin.innerHTML='';
+  chatMsgs.forEach(m=>{
+    const b = document.createElement('div'); b.className='bubble ' + (m.from==='bot'?'bot':'me'); b.textContent=m.text; chatWin.appendChild(b);
+  });
+  chatWin.scrollTop = chatWin.scrollHeight;
+}
+renderChat();
+function botReply(text){
+  const m = text.toLowerCase();
+  let r = "I'm not sure. Try asking about precautions, prevention, detection, hospitals, or rewards.";
+  if (/(hello|hi|hey)/.test(m)) r = "Hello! How can I help today?";
+  else if (/precaution|mask|distance/.test(m)) r = "Precautions: wear a mask in crowds, wash hands often, ventilate rooms, and stay home if sick.";
+  else if (/prevention|vaccine/.test(m)) r = "Prevention: keep vaccines up to date, avoid close contact with the sick, sanitize surfaces, sleep & eat well.";
+  else if (/hospital|nearby|location/.test(m)) r = "Use the Hospital button to open a map of nearby hospitals.";
+  else if (/symptom|detect|risk/.test(m)) r = "Open the Detection page to check risk based on your symptoms. Not a diagnosis.";
+  else if (/reward|points|badge/.test(m)) r = "Earn points by logging in, completing detection, and giving feedback!";
+  else if (/covid|influenza|flu/.test(m)) r = "Common airborne illnesses include COVID-19 and seasonal influenza. Masks & ventilation help reduce spread.";
+  return r;
+}
+$('#chatSend').onclick = ()=>{
+  const input = $('#chatInput'); const t = input.value.trim(); if(!t) return;
+  chatMsgs.push({from:'me',text:t},{from:'bot',text:botReply(t)});
+  input.value=''; renderChat();
+};
+$$('.shortcut').forEach(b=>b.onclick = ()=>{ const q=b.dataset.q; $('#chatInput').value=''; chatMsgs.push({from:'me',text:q},{from:'bot',text:botReply(q)}); renderChat(); });
+
+/* ========= Initial UI sync ========= */
+function onLoad(){
+  if (state.currentUser){
+    $('#name').value = state.currentUser.name || '';
+    $('#phone').value = state.currentUser.phone || '';
+    $('#noHistory').checked = !!state.currentUser.noHistory;
+    renderHistory();
+  }
+  renderPrevUsers();
+  renderFeedback();
+  computeRisk();
+  syncPills();
+}
+onLoad();
+
+/* Optional: simple hash routing support */
+window.addEventListener('hashchange', ()=>{
+  const id = location.hash.replace('#','') || 'home';
+  route(id);
+});
+route((location.hash||'#home').replace('#',''));
+</script>
+<script>
+  window.onload = function() {
+    const hash = window.location.hash;
+    if (hash) {
+      const target = document.getElementById(hash.substring(1));
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth' });
+      }
+    }
+  };
+</script>
+<script>
+// Mask Detection Functionality
+const MODEL_URL = "http://localhost:8000/my_model/";
+
+let model, webcam, labelContainer, maxPredictions;
+let isDetectionRunning = false;
+
+console.log("Initializing mask detection...");
+async function initMaskDetection() {
+    try {
+        if (isDetectionRunning) {
+            // Stop detection if already running
+            stopMaskDetection();
+            return;
+        }
+
+        const startButton = document.querySelector('[onclick="initMaskDetection()"]');
+        const webcamContainer = document.getElementById("webcam-container");
+        const statusMessage = document.getElementById("mask-detection-status");
+        
+        // Show loading state
+        startButton.textContent = "Loading...";
+        startButton.disabled = true;
+        webcamContainer.style.display = "none";
+        
+        if (statusMessage) {
+            statusMessage.textContent = "Checking webcam permissions...";
+            statusMessage.className = "muted";
+        }
+
+        // First check if webcam is available
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            throw new Error("Webcam not supported by your browser");
+        }
+
+        // Check webcam permissions
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+            // Release the stream immediately since we'll use tmImage's webcam setup
+            stream.getTracks().forEach(track => track.stop());
+        } catch (webcamError) {
+            if (webcamError.name === 'NotAllowedError') {
+                throw new Error("Webcam permission denied. Please allow camera access and try again.");
+            } else if (webcamError.name === 'NotFoundError' || webcamError.name === 'OverconstrainedError') {
+                throw new Error("No webcam found or webcam not accessible.");
+            } else {
+                throw new Error("Webcam error: " + webcamError.message);
+            }
+        }
+
+        if (statusMessage) {
+            statusMessage.textContent = "Loading mask detection model...";
+        }
+
+        // Load the model and metadata
+        const modelURL = MODEL_URL + "model.json";
+        const metadataURL = MODEL_URL + "metadata.json";
+        
+        // Verify model files exist
+        try {
+        console.log("Starting mask detection initialization...");
+        console.log("Starting mask detection initialization...");
+        console.log("Starting mask detection initialization...");
+        console.log("Starting mask detection initialization...");
+        console.log("Starting mask detection initialization...");
+        console.log("Starting mask detection initialization...");
+        console.log("Fetching model from:", modelURL);
+            const modelResponse = await fetch(modelURL);
+            console.log("Model file response:", modelResponse);
+            if (!modelResponse.ok) throw new Error("Model file not found: " + modelURL);
+            
+        console.log("Fetching metadata from:", metadataURL);
+        console.log("Fetching metadata...");
+        console.log("Fetching metadata...");
+        console.log("Fetching metadata...");
+        console.log("Fetching metadata...");
+        console.log("Fetching metadata...");
+        console.log("Fetching metadata...");
+            const metadataResponse = await fetch(metadataURL);
+            console.log("Metadata file response:", metadataResponse);
+            if (!metadataResponse.ok) throw new Error("Metadata file not found: " + metadataURL);
+        } catch (fetchError) {
+            throw new Error("Model files not found. Please ensure my_model/ folder contains model.json and metadata.json");
+        }
+
+        model = await tmImage.load(modelURL, metadataURL);
+        maxPredictions = model.getTotalClasses();
+
+        if (statusMessage) {
+            statusMessage.textContent = "Setting up webcam...";
+        }
+
+        // Setup webcam with better error handling
+        const flip = true; 
+        webcam = new tmImage.Webcam(200, 200, flip);
+        
+        try {
+            await webcam.setup();
+            await webcam.play();
+        } catch (webcamError) {
+            throw new Error("Failed to start webcam: " + webcamError.message);
+        }
+
+        // Show webcam container
+        webcamContainer.style.display = "block";
+        webcamContainer.innerHTML = ''; // Clear previous content
+        
+        // Add canvas to webcam container
+        const canvas = webcam.canvas;
+        canvas.style.borderRadius = '8px';
+        webcamContainer.appendChild(canvas);
+        
+        // Setup label container
+        labelContainer = document.getElementById("label-container");
+        labelContainer.innerHTML = ''; // Clear previous labels
+        
+        // Create labels for each class
+        for (let i = 0; i < maxPredictions; i++) { 
+            const labelDiv = document.createElement("div");
+            labelDiv.style.margin = "8px 0";
+            labelDiv.style.padding = "8px 12px";
+            labelDiv.style.borderRadius = "8px";
+            labelDiv.style.backgroundColor = "var(--card)";
+            labelDiv.style.border = "1px solid var(--bd)";
+            labelDiv.style.fontSize = "14px";
+            labelDiv.style.minWidth = "200px";
+            labelContainer.appendChild(labelDiv);
+        }
+
+        if (statusMessage) {
+            statusMessage.textContent = "Mask detection ready!";
+            statusMessage.className = "ok";
+        }
+        
+        // Start prediction loop
+        isDetectionRunning = true;
+        startButton.textContent = "Stop Detection";
+        startButton.disabled = false;
+        
+        window.requestAnimationFrame(loop);
+        
+    } catch (error) {
+        console.error("Error initializing mask detection:", error);
+        
+        const startButton = document.querySelector('[onclick="initMaskDetection()"]');
+        const statusMessage = document.getElementById("mask-detection-status");
+        
+        // Show specific error messages
+        let errorMessage = "Error initializing mask detection: ";
+        
+        if (error.message.includes("permission denied")) {
+            errorMessage += "Webcam permission denied. Please allow camera access in your browser settings.";
+        } else if (error.message.includes("No webcam found")) {
+            errorMessage += "No webcam detected. Please connect a webcam and try again.";
+        } else if (error.message.includes("Model files not found")) {
+            errorMessage += "Model files not found. Please ensure the my_model/ folder contains model.json and metadata.json files.";
+        } else if (error.message.includes("not supported")) {
+            errorMessage += "Webcam not supported by your browser.";
+        } else {
+            errorMessage += error.message;
+        }
+        
+        alert(errorMessage);
+        
+        if (statusMessage) {
+            statusMessage.textContent = errorMessage;
+            statusMessage.className = "danger";
+        }
+        
+        // Reset button
+        startButton.textContent = "Start Mask Detection";
+        startButton.disabled = false;
+        isDetectionRunning = false;
+    }
+}
+
+function stopMaskDetection() {
+    if (webcam) {
+        webcam.stop();
+        webcam = null;
+    }
+    
+    const startButton = document.querySelector('[onclick="initMaskDetection()"]');
+    const webcamContainer = document.getElementById("webcam-container");
+    const labelContainer = document.getElementById("label-container");
+    const statusMessage = document.getElementById("mask-detection-status");
+    
+    startButton.textContent = "Start Mask Detection";
+    webcamContainer.style.display = "none";
+    labelContainer.innerHTML = '';
+    
+    if (statusMessage) {
+        statusMessage.textContent = "Detection stopped";
+        statusMessage.className = "muted";
+    }
+    
+    isDetectionRunning = false;
+}
+
+async function loop() {
+    if (webcam && isDetectionRunning) {
+        try {
+            webcam.update(); 
+            await predict();
+            window.requestAnimationFrame(loop);
+        } catch (error) {
+            console.error("Loop error:", error);
+            // Continue loop despite prediction errors
+            window.requestAnimationFrame(loop);
+        }
+    }
+}
+
+// Run the webcam image through the image model
+async function predict() {
+    if (!model || !webcam || !webcam.canvas || !labelContainer) return;
+    
+    try {
+        const prediction = await model.predict(webcam.canvas);
+        
+        // Update detection statistics
+        let maskDetected = false;
+        let noMaskDetected = false;
+        let maskConfidence = 0;
+        let noMaskConfidence = 0;
+        
+        for (let i = 0; i < maxPredictions; i++) {
+            const className = prediction[i].className.toLowerCase();
+            const confidence = prediction[i].probability;
+            const percentage = (confidence * 100).toFixed(2);
+            
+            const classPrediction = `${prediction[i].className}: ${percentage}%`;
+            const labelDiv = labelContainer.childNodes[i];
+            
+            if (labelDiv) {
+                labelDiv.innerHTML = classPrediction;
+                
+                // Add visual feedback based on mask detection
+                if (className.includes('mask') && confidence > 0.5) {
+                    labelDiv.style.color = 'var(--ok)';
+                    labelDiv.style.fontWeight = 'bold';
+                    labelDiv.style.backgroundColor = '#f0f9ff';
+                    maskDetected = true;
+                    maskConfidence = confidence;
+                } else if (className.includes('no mask') && confidence > 0.5) {
+                    labelDiv.style.color = 'var(--danger)';
+                    labelDiv.style.fontWeight = 'bold';
+                    labelDiv.style.backgroundColor = '#fef2f2';
+                    noMaskDetected = true;
+                    noMaskConfidence = confidence;
+                } else {
+                    labelDiv.style.color = 'var(--ink)';
+                    labelDiv.style.fontWeight = 'normal';
+                    labelDiv.style.backgroundColor = 'var(--card)';
+                }
+            }
+        }
+        
+        // Update status message with detection results
+        const statusMessage = document.getElementById("mask-detection-status");
+        if (statusMessage) {
+            if (maskDetected && maskConfidence > 0.7) {
+                statusMessage.textContent = "✅ Mask detected properly!";
+                statusMessage.className = "ok";
+            } else if (noMaskDetected && noMaskConfidence > 0.7) {
+                statusMessage.textContent = "⚠️ No mask detected. Please wear a mask.";
+                statusMessage.className = "warn";
+            } else {
+                statusMessage.textContent = "🔍 Analyzing... Please position your face clearly.";
+                statusMessage.className = "muted";
+            }
+        }
+        
+    } catch (error) {
+        console.error("Prediction error:", error);
+        // Don't break the loop for prediction errors
+    }
+}
+
+// Add event listener for page visibility changes
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden && isDetectionRunning) {
+        // Stop detection when page is hidden to save resources
+        stopMaskDetection();
+    }
+});
+</script>
+</body>
+</html>
+
